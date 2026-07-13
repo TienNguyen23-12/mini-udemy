@@ -28,8 +28,20 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'string', 'email'],
-            'password' => ['required', 'string'],
+            'email' => 'required|string|email',
+            'password' => 'required|string|min:8',
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'email.required' => 'Email là trường bắt buộc',
+            'email.email' => 'Email phải đúng định dạng (Vd: a@gmail.com)',
+            'email.string' => 'Email phải là chuỗi',
+            'password.required' => 'Password là trường bắt buộc',
+            'password.string' => 'Password phải là chuỗi',
+            'password.min' => 'Password phải ít nhất 8 ký tự'
         ];
     }
 
