@@ -29,4 +29,9 @@ class AuthRepository
 
         return $user;
     }
+
+    public function checkByEmail(string $email)
+    {
+        return User::where('email', $email)->first();
+    }
 }

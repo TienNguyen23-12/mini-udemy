@@ -6,6 +6,7 @@ use App\Http\DTO\ChangePasswordDTO;
 use App\Http\DTO\LoginDTO;
 use App\Http\DTO\ResetPasswordDTO;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Mail\RegisterOTP;
 use App\Mail\ResetPassword;
 use App\Models\User;
 use App\Repositories\AuthRepository;
@@ -23,7 +24,51 @@ class AuthService
 
     public function register(RegisterDTO $registerDTO)
     {
-        return $this->authRepository->register($registerDTO);
+        $user = $this->authRepository->checkByEmail($registerDTO->getEmail());
+        if ($user) {
+            throw new \Exception('Email đã tồn tại');
+        }
+
+        $otp = rand(100000, 999999);
+
+        $userData = [
+            'name' => $registerDTO->getName(),
+            'email' => $registerDTO->getEmail(),
+            'password' => $registerDTO->getPassword(),
+            'role' => $registerDTO->getRole(),
+            'status' => $registerDTO->getStatus(),
+            'otp' => $otp
+        ];
+
+        Cache::put('register_data_' . $registerDTO->getEmail(), $userData, now()->addMinutes(10));
+
+        Mail::to($registerDTO->getEmail())->send(new RegisterOTP($otp));
+    }
+
+    /**
+     * @throws \Exception
+     */
+    public function verifyRegister(string $email, string $otp)
+    {
+        $cachedData = Cache::get('register_data_' . $email);
+
+        if (!$cachedData || $cachedData['otp'] != $otp) {
+            throw new \Exception('Mã OTP không hợp lệ hoặc đã hết hạn');
+        }
+
+        $registerDTO = new RegisterDTO(
+            name: $cachedData['name'],
+            email: $cachedData['email'],
+            password: $cachedData['password'],
+            role: $cachedData['role'],
+            status: $cachedData['status']
+        );
+
+        $user = $this->authRepository->register($registerDTO);
+
+        Cache::forget('register_data_' . $email);
+
+        return $user;
     }
 
     /**
@@ -39,11 +84,10 @@ class AuthService
 
         $token = $user->createToken('authToken')->plainTextToken;
 
-        return response()->json([
+        return [
             'access_token' => $token,
-            'token_type' => 'Bearer',
             'user' => $user,
-        ]);
+        ];
     }
 
     public function logout($token)

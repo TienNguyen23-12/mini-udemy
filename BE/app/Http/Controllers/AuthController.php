@@ -27,11 +27,29 @@ class AuthController extends Controller
                 name: $registerRequest->input('name'),
                 email: $registerRequest->input('email'),
                 password: $registerRequest->input('password'),
-                role: $registerRequest->input('role'),
-                status: $registerRequest->input('status'),
+                role: $registerRequest->input('role') ?? 3,
+                status: $registerRequest->input('status') ?? 1,
             );
 
-            $user = $this->authService->register($registerDTO);
+            $this->authService->register($registerDTO);
+
+            return response()->json([
+                'message' => 'Mã OTP đã được gửi đến email của bạn',
+            ], 200, [], JSON_UNESCAPED_UNICODE);
+        } catch (\Exception $exception) {
+            return response()->json([
+                'message' => $exception->getMessage(),
+            ], 400, [], JSON_UNESCAPED_UNICODE);
+        }
+    }
+
+    public function verifyRegister(Request $request)
+    {
+        $email = $request->input('email');
+        $otp = $request->input('otp');
+
+        try {
+            $user = $this->authService->verifyRegister($email, $otp);
 
             return response()->json([
                 'message' => 'Đăng ký tài khoản thành công',
@@ -52,11 +70,12 @@ class AuthController extends Controller
                 password: $loginRequest->input('password'),
             );
 
-            $user = $this->authService->login($loginDTO);
+            $data = $this->authService->login($loginDTO);
 
             return response()->json([
                 'message' => 'Đăng nhập thành công',
-                'user' => $user,
+                'access_token' => $data['access_token'],
+                'user' => $data['user'],
             ], 200, [], JSON_UNESCAPED_UNICODE);
         } catch (\Exception $exception) {
             return response()->json([
